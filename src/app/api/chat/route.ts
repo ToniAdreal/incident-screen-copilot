@@ -80,7 +80,20 @@ export async function POST(req: Request) {
     return localIncidentResponse(messages, req.signal);
   }
 
-  if (!(await ownsThread(threadId, req.signal))) {
+  let owned: boolean;
+  try {
+    owned = await ownsThread(threadId, req.signal);
+  } catch (error) {
+    // A rejected Gateway key (401/403) should degrade to the local analyzer
+    // instead of failing the request: the incident screen still renders.
+    const status = (error as { status?: number })?.status;
+    if (status === 401 || status === 403) {
+      console.error("OpenUI Gateway key rejected; falling back to local analyzer.");
+      return localIncidentResponse(messages, req.signal);
+    }
+    throw error;
+  }
+  if (!owned) {
     return Response.json({ error: { message: "Thread not found" } }, { status: 404 });
   }
 

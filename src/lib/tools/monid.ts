@@ -41,6 +41,15 @@ async function monidGet(path: string, apiKey: string, signal?: AbortSignal): Pro
   return { status: res.status, data };
 }
 
+/** Derive a real URL for url-like inputs from the incident text (e.g. api.stripe.com). */
+function deriveUrl(query: string): string {
+  const domain = query.match(/\b([a-z0-9-]+\.[a-z0-9-]+\.[a-z]{2,})\b/i)?.[1];
+  if (domain) return `https://${domain.toLowerCase()}`;
+  const bare = query.match(/\b([a-z0-9-]+\.[a-z]{2,})\b/i)?.[1];
+  if (bare) return `https://${bare.toLowerCase()}`;
+  return "https://status.stripe.com";
+}
+
 /** Fill an inspected input schema heuristically: query-like strings get the query text. */
 function buildInput(schema: Json, query: string): Json {
   const input = asRecord(schema.input ?? schema.inputSchema ?? schema);
@@ -51,7 +60,9 @@ function buildInput(schema: Json, query: string): Json {
     for (const [key, raw] of Object.entries(props)) {
       const spec = asRecord(raw);
       const lower = key.toLowerCase();
-      if (/(query|search|keyword|q|text|prompt|url|term)/.test(lower) && (spec.type === "string" || spec.type === undefined)) {
+      if (/(url|uri|host|domain|endpoint|site)/.test(lower) && (spec.type === "string" || spec.type === undefined)) {
+        out[key] = deriveUrl(query);
+      } else if (/(query|search|keyword|q|text|prompt|term)/.test(lower) && (spec.type === "string" || spec.type === undefined)) {
         out[key] = query;
       } else if (/(limit|max|count|results|num)/.test(lower) && (spec.type === "number" || spec.type === "integer" || spec.type === undefined)) {
         out[key] = 5;
