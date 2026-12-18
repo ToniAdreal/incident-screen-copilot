@@ -188,8 +188,9 @@ async function analyzeWithNebius(text: string, signal?: AbortSignal): Promise<In
       });
       if (!modelsRes.ok) return null;
       const models = (await modelsRes.json()) as { data?: { id: string }[] };
-      const ids = (models.data ?? []).map((m) => m.id);
-      model = ids.find((id) => /llama/i.test(id)) || ids[0];
+      const ids = (models.data ?? []).map((m) => m.id).filter((id) => !/embedding/i.test(id));
+      model =
+        ids.find((id) => /instruct/i.test(id)) || ids.find((id) => /gpt-oss|llama/i.test(id)) || ids[0];
       if (!model) return null;
     }
     const res = await fetch(`${base}/chat/completions`, {
