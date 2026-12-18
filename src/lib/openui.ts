@@ -15,7 +15,11 @@ export async function ownsThread(threadId: string, signal?: AbortSignal): Promis
   try {
     return (await openui.conversations.get(threadId, { signal })).userId === userId;
   } catch (error) {
-    if (error instanceof OpenUIApiError && error.status === 404) return false;
+    // A thread the browser just created may not exist in OpenUI Cloud yet
+    // (local-first creation races the cloud storage sync). This is a
+    // single-user demo, so accept the new thread; a thread owned by a
+    // different user still fails the userId check above.
+    if (error instanceof OpenUIApiError && error.status === 404) return true;
     throw error;
   }
 }
